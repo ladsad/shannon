@@ -167,6 +167,21 @@ For source builds, authenticated scans, provider-specific setup, and platform no
 > - **OpenAI Codex:** The latest version of Shannon supports ChatGPT Plus and Pro subscriptions. Follow the [OpenAI Codex subscription setup guide](docs/ai-providers.md#openai-codex-chatgpt-pluspro-subscription) to get started.
 > - **xAI (Grok):** xAI models have recently started refusing cyber-security workloads, so xAI subscriptions are unsupported for now. See the [xAI subscription guide](docs/ai-providers.md#xai-grok-subscription) for details.
 > - **Claude Code:** The latest version of Shannon supports Claude Pro and Max subscriptions, through a `claude setup-token` OAuth token or a Pi login. Follow the [Claude Code subscription setup guide](docs/ai-providers.md#claude-code-subscription) to get started.
+> - **Antigravity CLI (`agy`) *(this fork)*:** Run Shannon headlessly inside Docker using your Antigravity account (`./shannon agy-login`), a Gemini API key, or Google Cloud ADC — no paid Anthropic/OpenAI API keys required. See [docs/agy-headless.md](docs/agy-headless.md).
+
+#### Running with Headless Antigravity CLI (`agy`)
+
+```bash
+# 1. Build the CLI and worker image (bundles the Linux `agy` binary)
+pnpm install --frozen-lockfile && pnpm run build && ./shannon build
+
+# 2. Authenticate `agy` once inside Docker (persists OAuth state to ~/.shannon/agy-auth)
+./shannon agy-login
+
+# 3. Validate credentials & model, then run a scan
+SHANNON_AI_MODEL=agy:gemini-4-neon-high ./shannon start -u http://host.docker.internal:3000 -r /path/to/repo --validate-model
+SHANNON_AI_MODEL=agy:gemini-4-neon-high ./shannon start -u http://host.docker.internal:3000 -r /path/to/repo --follow
+```
 
 
 
@@ -308,6 +323,7 @@ Use these guides for operational detail:
 | [Source build and CLI commands](docs/development.md)      | Cloning, building, common commands, output paths, and local development.                                                                                                  |
 | [Configuration](docs/configuration.md)                    | Authenticated testing, login flows, rules of engagement, and report filters.                                                                                              |
 | [AI providers](docs/ai-providers.md)                      | Selecting the model, the supported providers (Anthropic, OpenAI, xAI, AWS Bedrock, and any other Pi-supported provider), and custom LLM gateways.                             |
+| [Headless Antigravity CLI (`agy`)](docs/agy-headless.md)  | Fork backend: running Shannon via in-container headless `agy` commands with OAuth (`agy-login`), Gemini API key, or Google Cloud ADC, plus MCP bridge architecture.           |
 | [Platforms and networking](docs/platforms.md)             | Windows/WSL2, Linux, macOS, Docker networking, local apps, and custom hostnames.                                                                                          |
 | [Workspaces and resuming](docs/workspaces.md)             | Naming workspaces, resuming interrupted scans, and workspace storage.                                                                                                     |
 | [Safety and limitations](docs/safety.md)                  | Authorized-use requirements, non-production guidance, mutative effects, cost, and model caveats.                                                                          |
