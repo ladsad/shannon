@@ -1,4 +1,10 @@
 > [!NOTE]
+> **Headless Antigravity CLI (`agy`) Fork:** Run Shannon via inline headless `agy` commands inside Docker (OAuth via `./shannon agy-login`, Gemini API key, or ADC — no paid Anthropic/OpenAI key required). See [docs/agy-headless.md](docs/agy-headless.md).
+
+> [!NOTE]
+> **Headless Antigravity CLI (`agy`) Backend (Fork Feature):** Run Shannon inside Docker with `SHANNON_AI_MODEL=agy:<model-slug>` using your Antigravity account (`./shannon agy-login`), Gemini API key, or Google Cloud ADC — no paid Anthropic/OpenAI API keys required. See [docs/agy-headless.md](docs/agy-headless.md).
+
+> [!NOTE]
 > **[Git worktrees, run limits and OpenAI cyber access checks](https://github.com/KeygraphHQ/shannon/discussions/541):** scan a worktree directly, tune scans for slow model endpoints, and catch missing OpenAI access before a scan starts.
 
 <div align="center">
