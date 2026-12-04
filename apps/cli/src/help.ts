@@ -92,6 +92,10 @@ const COMMAND_HELP: Readonly<Record<string, CommandHelp>> = {
     description: 'Build the worker Docker image (local mode only).',
     options: [['--no-cache', 'Build without using the Docker layer cache']],
   },
+  'agy-login': {
+    usage: ['agy-login'],
+    description: 'Authenticate Antigravity CLI (agy) inside the worker container and persist session credentials.',
+  },
   setup: {
     usage: ['setup'],
     description: 'Configure provider credentials interactively (npx mode only).',

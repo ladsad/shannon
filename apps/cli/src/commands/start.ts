@@ -11,13 +11,22 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import * as p from '@clack/prompts';
 import { ensureDocker, ensureImage, ensureInfra, randomSuffix, spawnWorker } from '../docker.js';
-import { buildEnvFlags, loadEnv, resolveHostPiAuthPath, shouldUsePiAuth, validateCredentials } from '../env.js';
+import {
+  buildEnvFlags,
+  loadEnv,
+  resolveAgyAuthMode,
+  resolveHostAdcPath,
+  resolveHostAgyAuthDir,
+  resolveHostPiAuthPath,
+  shouldUsePiAuth,
+  validateCredentials,
+} from '../env.js';
 import { fail, warn } from '../errors.js';
 import { runExpPhp2shell } from '../exp-php2shell/run.js';
 import { prepareWorktreeGitMounts } from '../git-worktree.js';
 import { getWorkspacesDir, initHome } from '../home.js';
 import { commandPrefix, isLocal } from '../mode.js';
-import { resolveModelSpec } from '../model-spec.js';
+import { isAgyProvider, resolveModelSpec } from '../model-spec.js';
 import {
   expandHome,
   FINAL_REPORT_MD_FILENAME,
@@ -422,6 +431,10 @@ export async function start(args: StartArgs): Promise<void> {
   const startupErrorPath = path.join(internalPath, STARTUP_ERROR_FILENAME);
   fs.rmSync(startupErrorPath, { force: true });
 
+  const modelSpec = resolveModelSpec();
+  const isAgy = typeof modelSpec !== 'string' && isAgyProvider(modelSpec.providerId);
+  const agyAuthMode = isAgy ? resolveAgyAuthMode() : undefined;
+
   // 9. Spawn the worker container.
   const proc = spawnWorker({
     version: args.version,
@@ -443,6 +456,8 @@ export async function start(args: StartArgs): Promise<void> {
     ...(args.authOnly && { authOnly: true }),
     ...(args.validateModel && { validateModel: true }),
     ...(shouldUsePiAuth() && { piAuthHostPath: resolveHostPiAuthPath() }),
+    ...(agyAuthMode === 'oauth' && { agyAuthHostDir: resolveHostAgyAuthDir() }),
+    ...(agyAuthMode === 'adc' && { agyAdcHostPath: resolveHostAdcPath() }),
   });
 
   // Bail if `docker run -d` itself fails (mount error, image missing, etc.)

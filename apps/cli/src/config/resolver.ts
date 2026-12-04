@@ -50,6 +50,13 @@ const CONFIG_MAP: readonly ConfigMapping[] = [
   { env: 'AWS_REGION', toml: 'bedrock.region', type: 'string' },
   { env: 'AWS_BEARER_TOKEN_BEDROCK', toml: 'bedrock.token', type: 'string' },
 
+  // Antigravity CLI (agy)
+  { env: 'SHANNON_AGY_AUTH_MODE', toml: 'agy.auth_mode', type: 'string' },
+  { env: 'SHANNON_AGY_EFFORT', toml: 'agy.effort', type: 'string' },
+  { env: 'SHANNON_AGY_AUTH_DIR', toml: 'agy.auth_dir', type: 'string' },
+  { env: 'GEMINI_API_KEY', toml: 'agy.gemini_api_key', type: 'string' },
+  { env: 'GOOGLE_GEMINI_BASE_URL', toml: 'agy.gemini_base_url', type: 'string' },
+
   // Generic — credential for any provider Shannon does not curate
   { env: GENERIC_API_KEY_ENV, toml: 'provider.api_key', type: 'string' },
 ] as const;
@@ -60,6 +67,7 @@ const PROVIDER_SECTIONS: Readonly<Record<CuratedProviderId, string>> = {
   openai: 'openai',
   xai: 'xai',
   'amazon-bedrock': 'bedrock',
+  agy: 'agy',
 };
 
 /** TOML section holding the generic credential for uncurated providers. */
@@ -162,6 +170,14 @@ function validateProviderFields(config: TOMLConfig, providerId: string, errors: 
   if (providerId === 'anthropic') {
     if (!keys.includes('api_key') && !keys.includes('oauth_token')) {
       errors.push('[anthropic] requires either api_key or oauth_token');
+    }
+    return;
+  }
+
+  if (providerId === 'agy') {
+    const authMode = typeof section?.auth_mode === 'string' ? section.auth_mode.trim().toLowerCase() : undefined;
+    if (authMode === 'gemini-api-key' && !keys.includes('gemini_api_key')) {
+      errors.push('[agy] requires gemini_api_key when auth_mode is "gemini-api-key"');
     }
     return;
   }

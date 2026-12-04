@@ -5,7 +5,7 @@
  * NPX mode: pulls from Docker Hub, uses bundled compose.yml.
  */
 
-import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
+import { type ChildProcess, execFileSync, spawn, spawnSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -13,7 +13,7 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import type { SpinnerResult } from '@clack/prompts';
-import { envBool, PI_AUTH_CONTAINER_PATH } from './env.js';
+import { AGY_ADC_CONTAINER_PATH, AGY_AUTH_CONTAINER_DIR, envBool, PI_AUTH_CONTAINER_PATH } from './env.js';
 import { fail, warn } from './errors.js';
 import type { WorktreeGitMounts } from './git-worktree.js';
 import { getMode, isDevMode } from './mode.js';
@@ -417,6 +417,8 @@ export interface WorkerOptions {
   authOnly?: boolean;
   validateModel?: boolean;
   piAuthHostPath?: string;
+  agyAuthHostDir?: string;
+  agyAdcHostPath?: string;
 }
 
 /**
@@ -496,6 +498,19 @@ export function spawnWorker(opts: WorkerOptions): ChildProcess {
     args.push('-v', `${opts.piAuthHostPath}:${PI_AUTH_CONTAINER_PATH}`);
   }
 
+  // Mount persisted agy OAuth directory read-write or Google Cloud ADC JSON read-only.
+  if (opts.agyAuthHostDir) {
+    args.push('-v', `${opts.agyAuthHostDir}:${AGY_AUTH_CONTAINER_DIR}`);
+  }
+  if (opts.agyAdcHostPath) {
+    args.push(
+      '-v',
+      `${opts.agyAdcHostPath}:${AGY_ADC_CONTAINER_PATH}:ro`,
+      '-e',
+      `GOOGLE_APPLICATION_CREDENTIALS=${AGY_ADC_CONTAINER_PATH}`,
+    );
+  }
+
   // Environment
   args.push(...opts.envFlags);
 
@@ -534,6 +549,29 @@ export function spawnWorker(opts: WorkerOptions): ChildProcess {
   return spawn('docker', args, {
     stdio: ['ignore', 'ignore', 'inherit'],
   });
+}
+
+/**
+ * Run an interactive `agy` session inside the worker image with `SSH_CONNECTION=1`
+ * so `agy` uses its terminal OAuth URL/code flow and writes session state to `authHostDir`.
+ */
+export function runAgyLoginContainer(version: string, authHostDir: string): number {
+  const args = ['run', '-it', '--rm'];
+  if (os.platform() === 'linux' && process.getuid && process.getgid) {
+    args.push('-e', `SHANNON_HOST_UID=${process.getuid()}`, '-e', `SHANNON_HOST_GID=${process.getgid()}`);
+  }
+  args.push(
+    '-e',
+    `HOME=${AGY_AUTH_CONTAINER_DIR}`,
+    '-e',
+    'SSH_CONNECTION=1',
+    '-v',
+    `${authHostDir}:${AGY_AUTH_CONTAINER_DIR}`,
+    getWorkerImage(version),
+    'agy',
+  );
+  const res = spawnSync('docker', args, { stdio: 'inherit' });
+  return res.status ?? 1;
 }
 
 /** `docker ps --filter` args matching every running worker container. */

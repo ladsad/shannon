@@ -10,11 +10,12 @@ import os from 'node:os';
 import path from 'node:path';
 import dotenv from 'dotenv';
 import { resolveConfig } from './config/resolver.js';
-import { getMode } from './mode.js';
+import { commandPrefix, getMode } from './mode.js';
 import {
   CURATED_PROVIDERS,
   type CuratedProviderId,
   GENERIC_API_KEY_ENV,
+  isAgyProvider,
   isCuratedProvider,
   PROVIDER_API_KEY_ENV,
   PROVIDER_CREDENTIAL_HINT,
@@ -64,9 +65,70 @@ const USE_PI_AUTH_ENV = 'SHANNON_USE_PI_AUTH';
 /** Where the host's auth.json is mounted: pi's standard location (worker HOME is /tmp), read natively. */
 export const PI_AUTH_CONTAINER_PATH = '/tmp/.pi/agent/auth.json';
 
+/** Where the host's persisted agy OAuth directory is mounted inside the worker container. */
+export const AGY_AUTH_CONTAINER_DIR = '/tmp/.agy-auth';
+
+/** Where the host's Google Cloud ADC JSON file is mounted when AGY_ADC_AUTH=true. */
+export const AGY_ADC_CONTAINER_PATH = '/tmp/.config/gcloud/application_default_credentials.json';
+
+const AGY_FORWARD_VARS = [
+  'SHANNON_AGY_EFFORT',
+  'SHANNON_AGY_AUTH_MODE',
+  'GEMINI_API_KEY',
+  'GOOGLE_GEMINI_BASE_URL',
+  'AGY_ADC_AUTH',
+  'GOOGLE_CLOUD_QUOTA_PROJECT',
+  'GOOGLE_CLOUD_LOCATION',
+] as const;
+
+export type AgyAuthMode = 'oauth' | 'gemini-api-key' | 'adc';
+
 /** Host path to pi's credential file. */
 export function resolveHostPiAuthPath(): string {
   return path.join(os.homedir(), '.pi', 'agent', 'auth.json');
+}
+
+/** Host directory persisting container agy OAuth state (~/.shannon/agy-auth by default). */
+export function resolveHostAgyAuthDir(): string {
+  const override = process.env.SHANNON_AGY_AUTH_DIR?.trim();
+  if (override) return path.resolve(override);
+  return path.join(os.homedir(), '.shannon', 'agy-auth');
+}
+
+/** Host path to Google Cloud Application Default Credentials JSON. */
+export function resolveHostAdcPath(): string {
+  const explicit = process.env.GOOGLE_APPLICATION_CREDENTIALS?.trim();
+  if (explicit) return path.resolve(explicit);
+  return path.join(os.homedir(), '.config', 'gcloud', 'application_default_credentials.json');
+}
+
+export function resolveAgyAuthMode(): AgyAuthMode {
+  const explicit = process.env.SHANNON_AGY_AUTH_MODE?.trim().toLowerCase();
+  if (explicit === 'gemini-api-key' || explicit === 'adc' || explicit === 'oauth') {
+    return explicit;
+  }
+  if (process.env.GEMINI_API_KEY?.trim()) return 'gemini-api-key';
+  if (process.env.AGY_ADC_AUTH?.trim().toLowerCase() === 'true') return 'adc';
+  return 'oauth';
+}
+
+export function hasAgyAuthDirState(): boolean {
+  const dir = resolveHostAgyAuthDir();
+  if (!fs.existsSync(dir)) return false;
+  const geminiDir = path.join(dir, '.gemini');
+  const checkDir = fs.existsSync(geminiDir) ? geminiDir : dir;
+  try {
+    return fs.readdirSync(checkDir).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+export function hasAgyCredentials(): boolean {
+  const mode = resolveAgyAuthMode();
+  if (mode === 'gemini-api-key') return Boolean(process.env.GEMINI_API_KEY?.trim());
+  if (mode === 'adc') return fs.existsSync(resolveHostAdcPath());
+  return hasAgyAuthDirState();
 }
 
 export function piAuthFlagEnabled(): boolean {
@@ -101,7 +163,12 @@ export function buildEnvFlags(): string[] {
   const flags: string[] = ['-e', 'TEMPORAL_ADDRESS=shannon-temporal:7233'];
 
   const spec = resolveModelSpec();
-  const providerVars = typeof spec === 'string' ? [] : providerForwardVars(spec.providerId);
+  const providerVars =
+    typeof spec === 'string'
+      ? []
+      : isAgyProvider(spec.providerId)
+        ? AGY_FORWARD_VARS
+        : providerForwardVars(spec.providerId);
 
   for (const key of [...COMMON_FORWARD_VARS, ...providerVars]) {
     if (process.env[key]) {
@@ -125,6 +192,7 @@ export function hasExportedCredentials(): boolean {
   if (shouldUsePiAuth()) return true;
   const spec = resolveModelSpec();
   if (typeof spec === 'string') return false;
+  if (isAgyProvider(spec.providerId)) return hasAgyCredentials();
   return hasCredential(spec.providerId);
 }
 
@@ -188,6 +256,40 @@ export function validateCredentials(): CredentialValidation {
   const spec = resolveModelSpec();
   if (typeof spec === 'string') {
     return { valid: false, error: spec };
+  }
+
+  // Agy backend: authenticates inside the container via OAuth mount, GEMINI_API_KEY, or ADC.
+  if (isAgyProvider(spec.providerId)) {
+    const mode = resolveAgyAuthMode();
+    if (mode === 'gemini-api-key') {
+      if (!process.env.GEMINI_API_KEY?.trim()) {
+        return {
+          valid: false,
+          error: 'SHANNON_AGY_AUTH_MODE=gemini-api-key requires GEMINI_API_KEY to be set.',
+        };
+      }
+      return { valid: true };
+    }
+    if (mode === 'adc') {
+      const adcPath = resolveHostAdcPath();
+      if (!fs.existsSync(adcPath)) {
+        return {
+          valid: false,
+          error: `AGY_ADC_AUTH=true requires Google Cloud ADC credentials at ${adcPath}. Run 'gcloud auth application-default login'.`,
+        };
+      }
+      return { valid: true };
+    }
+    const authDir = resolveHostAgyAuthDir();
+    if (!hasAgyAuthDirState()) {
+      return {
+        valid: false,
+        error:
+          `No agy OAuth credentials found in ${authDir}.\n` +
+          `Run '${commandPrefix()} agy-login' first, or set GEMINI_API_KEY in .env.`,
+      };
+    }
+    return { valid: true };
   }
 
   // Pi-auth: skip the API-key checks, but the host auth file must exist to mount.

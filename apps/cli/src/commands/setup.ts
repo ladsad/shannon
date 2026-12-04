@@ -47,6 +47,7 @@ const MODEL_SUGGESTIONS: Readonly<Record<CuratedProviderId, readonly string[]>> 
   openai: ['gpt-6-sol', 'gpt-5.6-sol', 'gpt-5.5', 'gpt-5.4'],
   xai: ['grok-4.7'],
   'amazon-bedrock': ['us.anthropic.claude-sonnet-4-6', 'us.anthropic.claude-opus-4-8', 'us.anthropic.claude-opus-4-7'],
+  agy: ['gemini-4-neon-high', 'claude-opus-5-5-high', 'claude-sonnet-5-5-high', 'gemini-4-hydrogen-high', 'default'],
 };
 
 /** Placeholder shown in the free-text model ID prompt, per curated provider. */
@@ -55,6 +56,7 @@ const MODEL_ID_PLACEHOLDER: Readonly<Record<CuratedProviderId, string>> = {
   openai: 'gpt-6-sol',
   xai: 'grok-4.7',
   'amazon-bedrock': 'us.anthropic.claude-opus-4-8',
+  agy: 'gemini-4-neon-high',
 };
 
 /** Model ID placeholder for a provider, absent when the provider is not curated. */
@@ -77,6 +79,7 @@ export async function setup(): Promise<void> {
       { value: 'openai' as const, label: 'OpenAI', hint: 'GPT models' },
       { value: 'xai' as const, label: 'xAI', hint: 'Grok models' },
       { value: 'amazon-bedrock' as const, label: 'AWS Bedrock', hint: 'Claude models via AWS' },
+      { value: 'agy' as const, label: 'Antigravity CLI (agy)', hint: 'OAuth / Gemini API key / ADC' },
       {
         value: CUSTOM_BASE_URL as typeof CUSTOM_BASE_URL,
         label: 'Custom Base URL',
@@ -142,6 +145,8 @@ async function setupProvider(provider: CuratedProviderId): Promise<ShannonConfig
       return { openai: { api_key: await promptSecret('Enter your OpenAI API key') } };
     case 'xai':
       return { xai: { api_key: await promptSecret('Enter your xAI API key') } };
+    case 'agy':
+      return setupAgy();
   }
 }
 
@@ -206,6 +211,28 @@ async function setupBedrock(): Promise<ShannonConfig> {
   const token = await promptSecret('Enter your AWS Bearer Token');
 
   return { bedrock: { region, token } };
+}
+
+async function setupAgy(): Promise<ShannonConfig> {
+  const authMethod = await p.select({
+    message: 'Antigravity CLI (agy) authentication method',
+    options: [
+      { value: 'oauth' as const, label: 'Google OAuth (agy-login)', hint: 'uses your Antigravity account in Docker' },
+      { value: 'gemini-api-key' as const, label: 'Gemini API Key', hint: 'GEMINI_API_KEY via AI Studio' },
+      { value: 'adc' as const, label: 'Google Cloud ADC', hint: 'gcloud application-default credentials' },
+    ],
+  });
+  if (p.isCancel(authMethod)) return cancelAndExit();
+
+  if (authMethod === 'gemini-api-key') {
+    const apiKey = await promptSecret('Enter your Gemini API key');
+    return { agy: { auth_mode: 'gemini-api-key', gemini_api_key: apiKey } };
+  }
+  if (authMethod === 'adc') {
+    return { agy: { auth_mode: 'adc' } };
+  }
+  p.log.info("After setup finishes, run 'npx @keygraph/shannon agy-login' to authenticate inside Docker.");
+  return { agy: { auth_mode: 'oauth' } };
 }
 
 interface GatewaySetup {

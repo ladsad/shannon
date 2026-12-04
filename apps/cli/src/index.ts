@@ -10,6 +10,7 @@
  */
 
 import { ArgError, parseArgs, YES_FLAGS } from './args.js';
+import { agyLogin } from './commands/agy-login.js';
 import { build } from './commands/build.js';
 import { logs } from './commands/logs.js';
 import { reset } from './commands/reset.js';
@@ -115,6 +116,7 @@ function renderUsage(prefix: string, mode: Mode): string {
     ],
     [`${prefix} scans [--json]`, 'List running and completed scans'],
     ...(mode === 'local' ? [[`${prefix} build [--no-cache]`, 'Build worker image'] as const] : []),
+    [`${prefix} agy-login`, 'Authenticate Antigravity CLI (agy) inside Docker'],
     [`${prefix} version [--json]`, 'Show version'],
     [`${prefix} help`, 'Show this help'],
   ];
@@ -421,6 +423,11 @@ async function main(): Promise<void> {
     case 'build': {
       const { flags } = parseArgs(rest, { booleans: { noCache: ['--no-cache'] } });
       build(!!flags.noCache, getVersion());
+      break;
+    }
+    case 'agy-login': {
+      parseArgs(rest, {});
+      agyLogin();
       break;
     }
     case 'version':

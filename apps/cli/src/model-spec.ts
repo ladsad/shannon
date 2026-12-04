@@ -11,9 +11,15 @@
  * and setup flows. Any other pi provider is reachable via the generic credential
  * path. Mirrors CURATED_PROVIDERS in apps/worker/src/ai/models.ts.
  */
-export const CURATED_PROVIDERS = ['anthropic', 'openai', 'xai', 'amazon-bedrock'] as const;
+export const AGY_PROVIDER_ID = 'agy' as const;
+
+export const CURATED_PROVIDERS = ['anthropic', 'openai', 'xai', 'amazon-bedrock', AGY_PROVIDER_ID] as const;
 
 export type CuratedProviderId = (typeof CURATED_PROVIDERS)[number];
+
+export function isAgyProvider(providerId: string): boolean {
+  return providerId === AGY_PROVIDER_ID;
+}
 
 export function isCuratedProvider(value: string): value is CuratedProviderId {
   return (CURATED_PROVIDERS as readonly string[]).includes(value);
@@ -31,6 +37,7 @@ export const PROVIDER_API_KEY_ENV: Readonly<Record<CuratedProviderId, readonly s
   openai: ['OPENAI_API_KEY'],
   xai: ['XAI_API_KEY'],
   'amazon-bedrock': ['AWS_BEARER_TOKEN_BEDROCK'],
+  agy: ['GEMINI_API_KEY'],
 };
 
 /** Additional env vars a curated provider requires beyond its API key. All must be set. */
@@ -39,6 +46,7 @@ export const PROVIDER_EXTRA_ENV: Readonly<Record<CuratedProviderId, readonly str
   openai: [],
   xai: [],
   'amazon-bedrock': ['AWS_REGION'],
+  agy: [],
 };
 
 /** Human-readable credential requirement, used in "nothing configured" errors. */
@@ -47,6 +55,7 @@ export const PROVIDER_CREDENTIAL_HINT: Readonly<Record<CuratedProviderId, string
   openai: 'OPENAI_API_KEY',
   xai: 'XAI_API_KEY',
   'amazon-bedrock': 'AWS_REGION and AWS_BEARER_TOKEN_BEDROCK',
+  agy: 'agy OAuth login (agy-login), GEMINI_API_KEY, or Google Cloud ADC',
 };
 
 /** Model used when SHANNON_AI_MODEL is unset. */
