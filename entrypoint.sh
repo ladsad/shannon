@@ -12,7 +12,8 @@ if [ -n "$TARGET_UID" ] && [ "$TARGET_UID" != "$CURRENT_UID" ]; then
   groupadd -g "$TARGET_GID" pentest
   useradd -u "$TARGET_UID" -g pentest -s /bin/bash -M pentest
 
-  chown -R pentest:pentest /app/sessions /app/workspaces /tmp/.claude /tmp/.pi
+  chown -R pentest:pentest /app/sessions /app/workspaces /tmp/.claude /tmp/.pi /tmp/.agy-sessions
+  chown -R pentest:pentest /tmp/.agy-auth 2>/dev/null || true
 fi
 
 exec su -m pentest -c "exec $*"

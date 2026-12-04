@@ -22,6 +22,11 @@ RUN apk update && apk add --no-cache \
 # Install pnpm
 RUN npm install -g --ignore-scripts pnpm@10.33.0
 
+# Install Antigravity CLI (agy) Linux native binary for the agy provider backend
+RUN curl -fsSL https://antigravity.google/cli/install.sh | bash -s -- -d /usr/local/bin && \
+    rm -rf /root/.cache/antigravity && \
+    /usr/local/bin/agy --version
+
 # Build Node.js application in builder to avoid QEMU emulation failures in CI
 WORKDIR /app
 
@@ -111,6 +116,8 @@ COPY --from=builder /app/package.json /app/pnpm-workspace.yaml /app/pnpm-lock.ya
 COPY --from=builder /app/node_modules /app/node_modules
 COPY --from=builder /app/apps/worker /app/apps/worker
 COPY --from=builder /app/apps/cli/package.json /app/apps/cli/package.json
+COPY --from=builder /usr/local/bin/agy /usr/local/bin/agy
+RUN chmod +x /usr/local/bin/agy && /usr/local/bin/agy --version
 
 # Third-party license and notice material travels with the distributed image
 COPY LICENSE THIRD_PARTY_NOTICES.md /usr/share/licenses/shannon/
@@ -130,12 +137,14 @@ RUN ln -s /app/apps/worker/dist/scripts/generate-totp.js /usr/local/bin/generate
 
 # Create directories for session data and ensure proper permissions
 RUN mkdir -p /app/sessions /app/repos /app/workspaces && \
-    mkdir -p /tmp/.cache /tmp/.config /tmp/.npm /tmp/.pi/agent && \
+    mkdir -p /tmp/.cache /tmp/.config /tmp/.npm /tmp/.pi/agent /tmp/.agy-auth /tmp/.agy-sessions && \
     chmod 777 /app && \
     chmod 777 /tmp/.cache && \
     chmod 777 /tmp/.config && \
     chmod 777 /tmp/.npm && \
-    chown -R pentest:pentest /app /tmp/.claude /tmp/.pi
+    chmod 777 /tmp/.agy-auth && \
+    chmod 777 /tmp/.agy-sessions && \
+    chown -R pentest:pentest /app /tmp/.claude /tmp/.pi /tmp/.agy-auth /tmp/.agy-sessions
 
 COPY entrypoint.sh /app/entrypoint.sh
 RUN chmod +x /app/entrypoint.sh
