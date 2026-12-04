@@ -35,10 +35,12 @@ import {
   SettingsManager,
 } from '@earendil-works/pi-coding-agent';
 import { glob } from 'zx';
+import { probeAgyCredentials } from '../ai/agy/executors.js';
 import {
   type CuratedProviderId,
   createModelRuntime,
   GENERIC_API_KEY_ENV,
+  isAgyProvider,
   type ModelSpec,
   modelsConfigPath,
   PI_CATALOG_URL,
@@ -288,6 +290,7 @@ const PROVIDER_CREDENTIAL_HINT: Readonly<Record<CuratedProviderId, string>> = {
   openai: 'OPENAI_API_KEY',
   xai: 'XAI_API_KEY',
   'amazon-bedrock': 'AWS_BEARER_TOKEN_BEDROCK and AWS_REGION',
+  agy: 'agy OAuth login (./shannon agy-login), GEMINI_API_KEY, or Google Cloud ADC',
 };
 
 /** Which variable to set when a provider's credential is missing. */
@@ -323,6 +326,10 @@ async function validateCredentials(logger: ActivityLogger): Promise<Result<void,
     );
   }
   logger.info(`Model: ${spec.providerId}:${spec.modelId}`);
+
+  if (isAgyProvider(spec.providerId)) {
+    return probeAgyCredentials(spec.modelId, logger);
+  }
 
   // 2. Credential presence. Bedrock needs both AWS_ vars; every other provider
   //    needs one API key.

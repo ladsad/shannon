@@ -33,8 +33,9 @@ import type { ActivityLogger } from '../../types/activity-logger.js';
 import { isBrowserAgent } from '../../utils/browser-agents.js';
 import { formatTimestamp } from '../../utils/formatting.js';
 import { Timer } from '../../utils/metrics.js';
+import { runAgyPrompt } from '../agy/executors.js';
 import { createAuditLogger } from '../audit-logger.js';
-import { resolveModelSelection } from '../models.js';
+import { isAgyProvider, resolveModelSelection, resolveModelSpec } from '../models.js';
 import {
   detectExecutionContext,
   formatAssistantOutput,
@@ -244,6 +245,23 @@ export async function runPiPrompt(
   submitTool?: CapturedSubmitTool,
   attemptNumber: number = 1,
 ): Promise<PiPromptResult> {
+  if (isAgyProvider(resolveModelSpec().providerId)) {
+    return runAgyPrompt(
+      prompt,
+      sourceDir,
+      context,
+      description,
+      agentName,
+      auditSession,
+      logger,
+      callerTools,
+      deliverablesSubdir,
+      cancellationSignal,
+      submitTool,
+      attemptNumber,
+    );
+  }
+
   // 1. Initialize timing and prompt. A submit tool appends its directive so the
   //    instruction to call it lives with the tool, not in every prompt file.
   const timer = new Timer(`agent-${description.toLowerCase().replace(/\s+/g, '-')}`);

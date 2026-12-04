@@ -20,8 +20,9 @@ import type { TSchema } from 'typebox';
 import { Value } from 'typebox/value';
 import { captureToolInvocation, decideToolOutcome } from '../../audit/trace.js';
 import type { ProviderFailureCategory } from '../../types/errors.js';
+import { runAgyCapellaAgent } from '../agy/executors.js';
 import { type ModelHost, modelHost } from '../model-host.js';
-import type { ModelSelection } from '../models.js';
+import { isAgyProvider, type ModelSelection, resolveModelSpec } from '../models.js';
 import type { CapellaAgentErrorName as SharedCapellaAgentErrorName } from '../sast/capella/error-contract.js';
 import { CAPELLA_REPOSITORY_TOOL_NAMES, isCapellaRepositoryTool } from '../sast/capella/tools/repository-tools.js';
 import type { CapellaUsage } from '../sast/types.js';
@@ -330,6 +331,9 @@ class StandaloneCapellaAgentExecutor implements CapellaAgentExecutor {
   constructor(private readonly host: ModelHost) {}
 
   async run<T>(request: CapellaAgentRequest<T>): Promise<CapellaAgentResponse<T>> {
+    if (isAgyProvider(resolveModelSpec().providerId)) {
+      return runAgyCapellaAgent(request);
+    }
     assertRequest(request as CapellaAgentRequest<unknown>);
     validateCallerTools(request.tools, request.outputSchema !== undefined);
 

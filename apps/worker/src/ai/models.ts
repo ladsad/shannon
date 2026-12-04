@@ -51,9 +51,15 @@ import { MODELS_CONFIG_PATH } from '../paths.js';
  * gate its "Other provider" setup option. A curated provider missing from one
  * copy is silently treated as generic on that side.
  */
-export const CURATED_PROVIDERS = ['anthropic', 'openai', 'xai', 'amazon-bedrock'] as const;
+export const AGY_PROVIDER_ID = 'agy' as const;
+
+export const CURATED_PROVIDERS = ['anthropic', 'openai', 'xai', 'amazon-bedrock', AGY_PROVIDER_ID] as const;
 
 export type CuratedProviderId = (typeof CURATED_PROVIDERS)[number];
+
+export function isAgyProvider(providerId: string): boolean {
+  return providerId === AGY_PROVIDER_ID;
+}
 
 function isCuratedProvider(value: string): value is CuratedProviderId {
   return (CURATED_PROVIDERS as readonly string[]).includes(value);
@@ -78,6 +84,7 @@ export const PROVIDER_API_KEY_ENV: Readonly<Record<CuratedProviderId, readonly s
   openai: ['OPENAI_API_KEY'],
   xai: ['XAI_API_KEY'],
   'amazon-bedrock': ['AWS_BEARER_TOKEN_BEDROCK'],
+  agy: ['GEMINI_API_KEY'],
 };
 
 /** Model used when SHANNON_AI_MODEL is unset. */

@@ -23,8 +23,9 @@ import {
 import { Type } from 'typebox';
 import { providerFailureSentence } from '../../services/error-handling.js';
 import type { ProviderFailure } from '../../types/errors.js';
+import { runAgyTaskFormation } from '../agy/executors.js';
 import { type ModelHost, modelHost } from '../model-host.js';
-import type { ModelSelection } from '../models.js';
+import { isAgyProvider, type ModelSelection, resolveModelSpec } from '../models.js';
 import type { ValidatingSubmitTool } from '../reconciliation/submit-validation.js';
 import { ConfinementError, compileRepositoryGlob, RepositoryConfinement } from '../sast/capella/tools/confinement.js';
 import { createCapellaRepositoryTools } from '../sast/capella/tools/repository-tools.js';
@@ -432,6 +433,9 @@ class StandaloneTaskFormationExecutor implements TaskFormationExecutor {
   }
 
   async run(request: TaskFormationExecutorRequest): Promise<TaskFormationExecutorResult> {
+    if (isAgyProvider(resolveModelSpec().providerId)) {
+      return runAgyTaskFormation(request);
+    }
     const logContext = executionLogContext(request.correlation);
     let timeoutMs: number;
     let maxTurns: number;

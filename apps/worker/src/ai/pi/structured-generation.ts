@@ -7,7 +7,9 @@
 import type { AssistantMessage, Context, ToolCall } from '@earendil-works/pi-ai';
 import { Value } from 'typebox/value';
 import { providerFailureSentence } from '../../services/error-handling.js';
+import { runAgyStructuredGeneration } from '../agy/executors.js';
 import { type ModelHost, modelHost } from '../model-host.js';
+import { isAgyProvider, resolveModelSpec } from '../models.js';
 import type {
   StructuredGenerationPort,
   StructuredGenerationRequest,
@@ -65,6 +67,9 @@ async function captureSingleValidSubmission(
 }
 
 async function generate(host: ModelHost, request: StructuredGenerationRequest): Promise<StructuredGenerationResult> {
+  if (isAgyProvider(resolveModelSpec().providerId)) {
+    return runAgyStructuredGeneration(request);
+  }
   const submitTool = createGenericSubmitTool(request.tool.parametersJsonSchema);
   const context: Context = {
     ...(request.systemPrompt !== undefined && { systemPrompt: request.systemPrompt }),

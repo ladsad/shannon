@@ -19,7 +19,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { ApplicationFailure, Context, heartbeat } from '@temporalio/activity';
-import { type ModelSelection, resolveModelSelection } from '../ai/models.js';
+import { isAgyProvider, type ModelSelection, resolveModelSelection, resolveModelSpec } from '../ai/models.js';
 import { syncPermissionSystemConfig } from '../ai/pi/permission-system.js';
 import { writePlaywrightStealthConfig } from '../ai/playwright-config-writer.js';
 import { AuditSession } from '../audit/index.js';
@@ -968,6 +968,12 @@ export async function runCyberAccessVerification(_input: ActivityInput): Promise
 
   let result: CyberAccessResult;
   try {
+    const spec = resolveModelSpec();
+    if (isAgyProvider(spec.providerId)) {
+      logger.info(`Cyber access verification: skipped (provider ${spec.providerId})`);
+      return { gated: false };
+    }
+
     const selection = await resolveModelSelection();
 
     // Only OpenAI, Anthropic and xAI gate security workloads; never verify any other provider.
