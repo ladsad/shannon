@@ -54,6 +54,7 @@ test('isAgyAuthRequiredOutput detects login and missing key prompts', () => {
 test('normalizeAgyToolName unwraps MCP server prefixes and built-in aliases', () => {
   const local = new Set(['submit_result', 'report_finding']);
   assert.equal(normalizeAgyToolName('mcp__shannon-tools__submit_result', local), 'submit_result');
+  assert.equal(normalizeAgyToolName('mcp_shannon-tools_todo_write', local), 'todo_write');
   assert.equal(normalizeAgyToolName('shannon-tools/report_finding', local), 'report_finding');
   assert.equal(normalizeAgyToolName('run_command', local), 'bash');
   assert.equal(normalizeAgyToolName('write_to_file', local), 'write');

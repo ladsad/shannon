@@ -148,7 +148,12 @@ export function isAgyAuthRequiredOutput(stderrText: string): boolean {
  * and map built-in agy tools to Shannon formatter labels.
  */
 export function normalizeAgyToolName(rawName: string, localToolNames: ReadonlySet<string>): string {
-  const prefixes = [`mcp__${SHANNON_MCP_SERVER_NAME}__`, `${SHANNON_MCP_SERVER_NAME}/`, `${SHANNON_MCP_SERVER_NAME}:`];
+  const prefixes = [
+    `mcp__${SHANNON_MCP_SERVER_NAME}__`,
+    `mcp_${SHANNON_MCP_SERVER_NAME}_`,
+    `${SHANNON_MCP_SERVER_NAME}/`,
+    `${SHANNON_MCP_SERVER_NAME}:`,
+  ];
   for (const prefix of prefixes) {
     if (rawName.startsWith(prefix)) {
       const candidate = rawName.slice(prefix.length);
